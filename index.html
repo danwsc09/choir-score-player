@@ -33,6 +33,7 @@ h1{font:700 clamp(22px,3vw,32px)/1.05 "Gowun Batang",serif;margin:0;text-wrap:ba
 .file input{display:none}
 .transport{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
 .transport button{background:#ffffff14;border-color:#ffffff40;color:#fff}
+#play:disabled{opacity:.55;cursor:wait}
 #play{background:#fff;color:var(--cover);font-weight:700;min-width:104px;border:0}
 .time{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
 .ctl{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
@@ -192,7 +193,7 @@ $('myPart').addEventListener('change',()=>{
 /* ---------- loading ---------- */
 const yieldUI=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,20)));
 function busy(title,sub,step){
- $('msg').style.display='grid';$('msgT').textContent=title;$('msgS').textContent=sub||'';
+ $('msg').style.display='grid';$('msgT').textContent=title;$('play').disabled=true;$('msgS').textContent=sub||'';
  [...$('msgSteps').children].forEach((el,i)=>el.classList.toggle('on',i<step));
  $('msg').querySelector('.spin').style.display='';
 }
@@ -332,7 +333,7 @@ async function applyView(first){
    else if(tr&&part)col=TRACKS.find(x=>x.id===part).c;
    n.NoteheadColor=col;
   }}
- osmd.zoom=zoom;osmd.render();$('msg').style.display='none';
+ osmd.zoom=zoom;osmd.render();$('msg').style.display='none';$('play').disabled=false;
  osmd.cursor.show();curStep=0;moveCursor(stepAt(pos),true);
  if(first)window.scrollTo({top:0});
 }
@@ -378,6 +379,22 @@ function loopRange(){const a=mStart[+$('loopA').value],b=mStart[+$('loopB').valu
 function seek(p){
  const was=playing;if(was)pause();pos=Math.max(0,Math.min(p,total));moveCursor(stepAt(pos),true);updateUI();if(was)play();
 }
+/* iOS: Web Audio is silenced by the ring/silent switch unless the page also plays a media element.
+   Call this synchronously inside the tap handler. */
+let unlocked=false,silentEl=null;
+function unlockAudio(){
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+ try{Tone.context.resume()}catch(e){}
+ if(unlocked)return;unlocked=true;
+ try{
+  const sr=8000,n=sr/2,buf=new ArrayBuffer(44+n*2),v=new DataView(buf),w=(o,str)=>[...str].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  silentEl=new Audio(URL.createObjectURL(new Blob([buf],{type:'audio/wav'})));
+  silentEl.loop=true;silentEl.setAttribute('playsinline','');silentEl.volume=0.01;
+  const pr=silentEl.play();if(pr&&pr.catch)pr.catch(()=>{});
+ }catch(e){}
+}
 async function play(){
  if(!events.length)return;await Tone.start();setupAudio();
  if(pos>=total-.01)pos=0;
@@ -411,7 +428,7 @@ function updateUI(){
  const s=steps[stepAt(p)];$('meas').textContent=s?s.num:1;
  showBpm();
 }
-$('play').addEventListener('click',()=>playing?pause():play());
+$('play').addEventListener('click',()=>{unlockAudio();playing?pause():play()});
 $('stop').addEventListener('click',stop);
 $('tDown').addEventListener('click',()=>setFactor((Math.round(origBpm()*F)-5)/origBpm()));
 $('tUp').addEventListener('click',()=>setFactor((Math.round(origBpm()*F)+5)/origBpm()));
@@ -426,7 +443,7 @@ $('osmd').addEventListener('click',e=>{
   const se=gs.GetNearestStaffEntry(op);if(!se)return;const ts=se.getAbsoluteTimestamp().RealValue;
   const i=steps.findIndex(s=>Math.abs(s.ts-ts)<1e-6);if(i>=0)seek(steps[i].t)}catch(err){console.log(err)}
 });
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();playing?pause():play()}});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();unlockAudio();playing?pause():play()}});
 
 renderMixer();loadSongs();
 }
