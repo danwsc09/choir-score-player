@@ -41,11 +41,14 @@ h1{font:700 clamp(22px,3vw,32px)/1.05 "Gowun Batang",serif;margin:0;text-wrap:ba
 .tog[aria-pressed=true]{background:#fff!important;color:var(--cover)!important}
 .prog{height:6px;background:#ffffff30;border-radius:3px;margin-top:12px;cursor:pointer;position:relative}
 .prog i{position:absolute;inset:0 auto 0 0;background:#fff;border-radius:3px;width:0}
-main{padding:16px max(4vw,14px) 40px}
+main{padding:0 0 40px}
+.controls{padding:12px max(3vw,12px) 4px;background:var(--bg)}
+.sheetwrap{padding:0 max(1vw,6px)}
 .bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
 .bar label{font-size:14px;color:var(--muted)}
-.mixer{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:16px}
-.trk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 8px;align-items:center}
+.mixer{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:12px}
+.mixer.hide{display:none}
+.trk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 8px;align-items:center}
 .trk.off{opacity:.5}
 .dot{width:14px;height:14px;border-radius:50%}
 .trk b{font-weight:700}
@@ -54,8 +57,13 @@ main{padding:16px max(4vw,14px) 40px}
 .ms{min-height:34px;min-width:38px;padding:0;font-weight:700;font-size:14px}
 .ms[aria-pressed=true].m{background:#c92a2a;color:#fff;border-color:#c92a2a}
 .ms[aria-pressed=true].s{background:#f59f00;color:#111;border-color:#f59f00}
-.sheet{background:var(--paper);color:#111;border-radius:6px;box-shadow:0 1px 0 #0001,0 10px 30px #0000001a;padding:8px 4px;min-height:360px;position:relative}
-.sheet .msg{position:absolute;inset:0;display:grid;place-items:center;color:#555;text-align:center;padding:20px}
+.sheet{background:var(--paper);color:#111;border-radius:4px;box-shadow:0 1px 0 #0001,0 6px 20px #0000001a;padding:4px 0;min-height:70vh;position:relative}
+.sheet .msg{position:absolute;inset:0;display:grid;place-content:start center;justify-items:center;gap:14px;padding:18vh 20px 20px;color:#333;text-align:center;background:#fffffff0;z-index:5;border-radius:4px}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid #e7dfe0;border-top-color:var(--cover);animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.msg b{font-size:17px}.msg small{color:#777;font-size:14px}
+.steps{display:flex;gap:6px}.steps i{width:42px;height:5px;border-radius:3px;background:#e7dfe0}.steps i.on{background:var(--cover)}
+.note{padding:0 max(3vw,12px)}
 .note{font-size:13px;color:var(--muted);margin-top:14px;max-width:70ch}
 .roles{display:none;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:14px}
 .roles.show{display:flex}
@@ -83,6 +91,7 @@ main{padding:16px max(4vw,14px) 40px}
  <div class="prog" id="prog"><i></i></div>
 </header>
 <main>
+ <div class="controls">
  <div class="bar">
   <label for="myPart">내 파트 연습</label>
   <select id="myPart"><option value="">전체 듣기</option></select>
@@ -91,11 +100,13 @@ main{padding:16px max(4vw,14px) 40px}
   <button class="tog" id="colors" aria-pressed="true">성부 색칠</button>
   <button id="zoomOut" aria-label="축소">−</button><button id="zoomIn" aria-label="확대">+</button>
   <button id="roleBtn">단 배치 설정</button>
+  <button class="tog" id="mixBtn" aria-pressed="true">파트별 소리 조절</button>
  </div>
  <div class="roles" id="roles"></div>
  <div class="mixer" id="mixer"></div>
- <div class="sheet"><div id="osmd"></div><div class="msg" id="msg">악보를 불러오는 중…</div></div>
- <p class="note">악보를 누르면 그 위치부터 재생해요. 소프라노·알토가 한 단을 같이 쓰면 윗성부와 아랫성부로 자동으로 나눠서 들려줘요. 악보는 PDF를 자동 인식(OMR)한 결과라 틀린 음이 섞여 있을 수 있어요. 곡 이름 옆 괄호는 인식 엔진이에요(Audiveris가 대체로 더 정확해요). MuseScore에서 고친 MusicXML을 열면 그대로 반영돼요.</p>
+ </div>
+ <div class="sheetwrap"><div class="sheet"><div id="osmd"></div><div class="msg" id="msg" role="status" aria-live="polite"><div class="spin"></div><b id="msgT">악보를 불러오는 중…</b><small id="msgS">잠시만 기다려 주세요</small><div class="steps" id="msgSteps"><i></i><i></i><i></i></div></div></div></div>
+ <p class="note">악보를 누르면 그 위치부터 재생해요. 소프라노·알토가 한 단을 같이 쓰면 윗성부와 아랫성부로 자동으로 나눠서 들려줘요. 악보는 PDF를 자동 인식(OMR)한 결과라 틀린 음이 섞여 있을 수 있어요. MuseScore에서 고친 MusicXML을 열면 그대로 반영돼요.</p>
 </main>
 <script src="lib/opensheetmusicdisplay.min.js"></script>
 <script src="lib/Tone.js"></script>
@@ -175,29 +186,47 @@ $('myPart').addEventListener('change',()=>{
 });
 
 /* ---------- loading ---------- */
+const yieldUI=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,20)));
+function busy(title,sub,step){
+ $('msg').style.display='grid';$('msgT').textContent=title;$('msgS').textContent=sub||'';
+ [...$('msgSteps').children].forEach((el,i)=>el.classList.toggle('on',i<step));
+ $('msg').querySelector('.spin').style.display='';
+}
+function fail(t){busy(t,'',0);$('msg').querySelector('.spin').style.display='none'}
+const kb=n=>n>1e6?(n/1048576).toFixed(1)+' MB':Math.round(n/1024)+' KB';
+async function fetchText(url){
+ const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
+ const len=+r.headers.get('Content-Length')||0;
+ if(!r.body||!r.body.getReader)return r.text();
+ const rd=r.body.getReader(),parts=[];let got=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
+  busy('악보 파일 받는 중',len&&len>=got?kb(got)+' / '+kb(len):kb(got),1)}
+ return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+}
 async function loadSongs(){
  try{const r=await fetch('scores/index.json');songs=await r.json()}catch(e){songs=[]}
  $('songSel').innerHTML=songs.map((s,i)=>`<option value="${i}">${esc(s.title)}</option>`).join('')||'<option>파일을 열어 주세요</option>';
- if(songs.length)loadSong(0);else $('msg').textContent='MusicXML 파일을 열어 주세요.';
+ if(songs.length)loadSong(0);else fail('MusicXML 파일을 열어 주세요.');
 }
 async function loadSong(i){
- song=songs[i];$('msg').style.display='grid';$('msg').textContent='악보를 불러오는 중…';
- try{const r=await fetch('scores/'+song.file);await openXml(await r.text(),song)}catch(e){$('msg').textContent='악보를 불러오지 못했어요: '+e.message}
+ song=songs[i];busy('악보 파일 받는 중','',1);
+ try{await openXml(await fetchText('scores/'+song.file),song)}catch(e){fail('악보를 불러오지 못했어요: '+e.message)}
 }
 $('songSel').addEventListener('change',()=>loadSong(+$('songSel').value));
 $('fileIn').addEventListener('change',e=>{
  const f=e.target.files[0];if(!f)return;const rd=new FileReader();
- rd.onload=()=>openXml(rd.result,{title:f.name,bpm:90}).catch(err=>{$('msg').style.display='grid';$('msg').textContent='열 수 없는 파일이에요: '+err.message});
+ rd.onload=()=>openXml(rd.result,{title:f.name,bpm:90}).catch(err=>fail('열 수 없는 파일이에요: '+err.message));
  if(/\.mxl$/i.test(f.name))rd.readAsBinaryString(f);else rd.readAsText(f);
 });
 
 async function openXml(xml,meta){
  stop();
  if(!osmd)osmd=new opensheetmusicdisplay.OpenSheetMusicDisplay('osmd',{autoResize:true,backend:'svg',drawTitle:true,drawPartNames:true,followCursor:true,cursorsOptions:[{type:0,color:'#2f6bff',alpha:.45,follow:true}]});
+ busy('악보 읽는 중','음표와 파트를 정리하고 있어요',2);await yieldUI();
  await osmd.load(xml);
  const st=osmd.Sheet.Staves;
  roles=(meta.roles&&meta.roles.length===st.length)?meta.roles.slice():guessRoles(st);
- song=meta;buildRoles();osmd.zoom=zoom;osmd.render();collect();applyView(true);
+ song=meta;buildRoles();collect();await applyView(true);
 }
 function guessRoles(st){
  if(st.length===4)return['SA','TB','R','L'];
@@ -209,12 +238,13 @@ function buildRoles(){
  $('roles').innerHTML=osmd.Sheet.Staves.map((s,i)=>`<label>${i+1}번째 단 (${esc(s.ParentInstrument.Name||'')}) <select data-i="${i}">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${roles[i]===k?' selected':''}>${v}</option>`).join('')}</select></label>`).join('');
 }
 $('roleBtn').addEventListener('click',()=>$('roles').classList.toggle('show'));
+$('mixBtn').addEventListener('click',e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);$('mixer').classList.toggle('hide',!on)});
 $('roles').addEventListener('change',e=>{roles[+e.target.dataset.i]=e.target.value;stop();collect();applyView()});
 
 /* ---------- build playback events from the parsed score ---------- */
 function collect(){
  const raw=[];steps=[];mStart={};clicks=[];
- const cur=osmd.cursor;cur.reset();const it=cur.Iterator;
+ const it=new opensheetmusicdisplay.MusicPartManagerIterator(osmd.Sheet);
  let bpm=song.bpm||osmd.Sheet.DefaultStartTempoInBpm||90,sec=0,prevTs=null,prevM=null,lastM=-1;
  const wSec=()=>240/bpm;
  while(!it.EndReached){
@@ -250,7 +280,7 @@ function collect(){
  total=prevM?sec+(prevM.AbsoluteTimestamp.RealValue+prevM.Duration.RealValue-prevTs)*wSec():0;
  assignTracks(raw);
  events=raw.flatMap(r=>r.tracks.map(k=>({t:r.t,d:Math.max(.05,r.d),f:r.f,k,vel:r.tracks.length>1?.55:.75}))).sort((a,b)=>a.t-b.t);
- cur.reset();curStep=0;pos=0;updateUI();
+ curStep=0;pos=0;updateUI();
  $('loopB').value=Math.min(8,Object.keys(mStart).length||1);
 }
 function assignTracks(raw){
@@ -282,8 +312,8 @@ function assignTracks(raw){
 }
 
 /* ---------- view & colours ---------- */
-function applyView(first){
- if(!osmd)return;const v=$('view').value,colors=$('colors').getAttribute('aria-pressed')==='true';
+async function applyView(first){
+ if(!osmd||!osmd.Sheet)return;busy('악보 그리는 중','곡 길이에 따라 몇 초 걸릴 수 있어요',3);await yieldUI();const v=$('view').value,colors=$('colors').getAttribute('aria-pressed')==='true';
  const part=['S','A','T','B'].includes(v)?v:null;
  const want=(s,i)=>{const r=roles[i]||'X';return v==='all'?true:v==='choir'?/^(SA|TB|S|A|T|B)$/.test(r):v==='piano'?(r==='R'||r==='L'):r.includes(part)};
  osmd.Sheet.Instruments.forEach(ins=>{ins.Staves.forEach(s=>s.Visible=true);ins.Visible=ins.Staves.some(s=>want(s,osmd.Sheet.Staves.indexOf(s)))});
@@ -297,7 +327,7 @@ function applyView(first){
    n.NoteheadColor=col;
   }}
  osmd.zoom=zoom;osmd.render();$('msg').style.display='none';
- osmd.cursor.show();moveCursor(stepAt(pos),true);
+ osmd.cursor.show();curStep=0;moveCursor(stepAt(pos),true);
  if(first)window.scrollTo({top:0});
 }
 $('view').addEventListener('change',applyView);
@@ -308,7 +338,7 @@ $('zoomOut').addEventListener('click',()=>{zoom=Math.max(.5,zoom-.1);applyView()
 /* ---------- cursor ---------- */
 function stepAt(p){let lo=0,hi=steps.length-1,a=0;while(lo<=hi){const m=(lo+hi)>>1;if(steps[m].t<=p+1e-6){a=m;lo=m+1}else hi=m-1}return a}
 function moveCursor(i,force){
- if(!osmd||!steps.length)return;const c=osmd.cursor;
+ if(!osmd||!steps.length||!osmd.cursor)return;const c=osmd.cursor;
  if(i<curStep||force){c.reset();curStep=0}
  while(curStep<i&&!c.Iterator.EndReached){c.next();curStep++}
 }

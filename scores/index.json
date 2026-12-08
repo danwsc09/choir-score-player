@@ -1,6 +1,21 @@
 [
  {
-  "title": "하나님의 전신갑주 (Audiveris, 가사 포함)",
+  "title": "Swingin' With the Saints",
+  "file": "saints.musicxml",
+  "bpm": 60,
+  "tempos": [
+   {
+    "m": 1,
+    "bpm": 60
+   },
+   {
+    "m": 34,
+    "bpm": 108
+   }
+  ]
+ },
+ {
+  "title": "하나님의 전신갑주",
   "file": "armor.musicxml",
   "bpm": 96,
   "tempos": [
@@ -43,22 +58,7 @@
   ]
  },
  {
-  "title": "Swingin' With the Saints (homr)",
-  "file": "saints.musicxml",
-  "bpm": 60,
-  "tempos": [
-   {
-    "m": 1,
-    "bpm": 60
-   },
-   {
-    "m": 34,
-    "bpm": 108
-   }
-  ]
- },
- {
-  "title": "I Sing Because I'm Happy (Audiveris, 반복 포함)",
+  "title": "I Sing Because I'm Happy",
   "file": "happy.musicxml",
   "bpm": 112,
   "roles": [
@@ -69,10 +69,5 @@
    "R",
    "L"
   ]
- },
- {
-  "title": "I Sing Because I'm Happy (homr)",
-  "file": "happy_homr.musicxml",
-  "bpm": 112
  }
 ]
