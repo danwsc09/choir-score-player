@@ -38,6 +38,9 @@ h1{font:700 clamp(22px,3vw,32px)/1.05 "Gowun Batang",serif;margin:0;text-wrap:ba
 .ctl{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
 .ctl input[type=number]{width:62px;min-height:36px;border-radius:8px;border:1px solid #ffffff50;background:#ffffff1a;color:#fff;padding:0 6px;font-size:16px}
 .ctl input[type=range]{width:110px;accent-color:#fff}
+.tempo button{min-width:44px;padding:0 8px}.tempo .mini{font-size:13px;min-width:0}
+.ctl input#bpm{width:64px;text-align:center}
+.tempo label{font-size:18px;line-height:1}
 .tog[aria-pressed=true]{background:#fff!important;color:var(--cover)!important}
 .prog{height:6px;background:#ffffff30;border-radius:3px;margin-top:12px;cursor:pointer;position:relative}
 .prog i{position:absolute;inset:0 auto 0 0;background:#fff;border-radius:3px;width:0}
@@ -84,7 +87,7 @@ main{padding:0 0 40px}
   <button class="tog" id="follow" aria-pressed="false" title="켜면 재생 위치를 따라 화면이 움직여요. 누를 때 현재 위치로 이동해요.">악보 따라가기</button>
   <span class="time" id="time">0:00 / 0:00</span>
   <span class="ctl">마디 <span id="meas">1</span></span>
-  <label class="ctl">템포 <input type="range" id="tempo" min="40" max="160" value="100"> <span id="tempoV">100%</span></label>
+  <span class="ctl tempo"><button id="tDown" aria-label="템포 5 느리게">−5</button><label for="bpm">♩=</label><input type="number" id="bpm" min="20" max="300" step="1" value="96" inputmode="numeric" aria-label="템포 (BPM)"><button id="tUp" aria-label="템포 5 빠르게">+5</button><button id="tReset" class="mini" aria-label="원래 템포로">원래대로</button></span>
   <button class="tog" id="metro" aria-pressed="false">메트로놈</button>
   <span class="ctl">구간 <input type="number" id="loopA" min="1" value="1" aria-label="시작 마디">~<input type="number" id="loopB" min="1" value="4" aria-label="끝 마디"></span>
   <button class="tog" id="loop" aria-pressed="false">구간 반복</button>
@@ -264,7 +267,7 @@ function collect(){
    for(let b=0;b<n;b++)clicks.push({t:ms+b*wSec()/den,hi:b===0});
    lastM=mi;
   }
-  steps.push({t:sec,ts,mi,num:m.MeasureNumber});
+  steps.push({t:sec,ts,mi,num:m.MeasureNumber,bpm});
   for(const ve of it.CurrentVoiceEntries){
    if(ve.IsGrace)continue;
    const staff=ve.ParentSourceStaffEntry.ParentStaff,si=osmd.Sheet.Staves.indexOf(staff);
@@ -281,7 +284,9 @@ function collect(){
  total=prevM?sec+(prevM.AbsoluteTimestamp.RealValue+prevM.Duration.RealValue-prevTs)*wSec():0;
  assignTracks(raw);
  events=raw.flatMap(r=>r.tracks.map(k=>({t:r.t,d:Math.max(.05,r.d),f:r.f,k,vel:r.tracks.length>1?.55:.75}))).sort((a,b)=>a.t-b.t);
- curStep=0;pos=0;updateUI();
+ curStep=0;pos=0;
+ {let f=1;try{f=+localStorage.getItem(tKey())||1}catch(e){};F=Math.min(3,Math.max(0.25,f))}
+ updateUI();
  $('loopB').value=Math.min(8,Object.keys(mStart).length||1);
 }
 function assignTracks(raw){
@@ -357,7 +362,17 @@ function scrollToCursor(always){
 $('follow').addEventListener('click',e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);if(on)scrollToCursor(true)});
 
 /* ---------- transport ---------- */
-const factor=()=>+$('tempo').value/100;
+let F=1;const factor=()=>F;
+const origBpm=()=>{const s=steps[stepAt(now())];return s?s.bpm:(song&&song.bpm)||90};
+const tKey=()=>'choir-tempo:'+(song&&(song.file||song.title));
+function setFactor(f){
+ F=Math.min(3,Math.max(0.25,f));
+ try{localStorage.setItem(tKey(),String(F))}catch(e){}
+ if(playing){pause();play()}else updateUI();
+ showBpm(true);
+}
+function showBpm(force){if(force||document.activeElement!==$('bpm'))$('bpm').value=Math.round(origBpm()*F)}
+function applyTyped(){const v=+$('bpm').value;if(v===Math.round(origBpm()*F))return;if(v>=20&&v<=300)setFactor(v/origBpm());else showBpm(true)}
 function now(){return playing?p0+(Tone.now()-t0)*factor():pos}
 function loopRange(){const a=mStart[+$('loopA').value],b=mStart[+$('loopB').value+1]??total;return a==null?null:[a,b]}
 function seek(p){
@@ -394,10 +409,15 @@ function updateUI(){
  const p=now();$('time').textContent=fmt(p/factor())+' / '+fmt(total/factor());
  $('prog').firstElementChild.style.width=(total?p/total*100:0)+'%';
  const s=steps[stepAt(p)];$('meas').textContent=s?s.num:1;
+ showBpm();
 }
 $('play').addEventListener('click',()=>playing?pause():play());
 $('stop').addEventListener('click',stop);
-$('tempo').addEventListener('input',()=>{$('tempoV').textContent=$('tempo').value+'%';if(playing){pause();play()}else updateUI()});
+$('tDown').addEventListener('click',()=>setFactor((Math.round(origBpm()*F)-5)/origBpm()));
+$('tUp').addEventListener('click',()=>setFactor((Math.round(origBpm()*F)+5)/origBpm()));
+$('tReset').addEventListener('click',()=>setFactor(1));
+$('bpm').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyTyped();$('bpm').blur()}});
+$('bpm').addEventListener('change',applyTyped);
 for(const id of ['metro','loop'])$(id).addEventListener('click',e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');if(playing){pause();play()}});
 $('prog').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();seek((e.clientX-r.left)/r.width*total)});
 $('osmd').addEventListener('click',e=>{
