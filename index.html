@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>합창 악보 플레이어</title>
+<meta name="claude:search" content="A choir practice score player in the style of a notation program. It shows an SATB choir and piano score, highlights each voice part in colour, and plays every part with its own instrument, volume, mute and solo. Tempo, loop, metronome and a moving cursor help singers practise their own part.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a practice-room tool, calm and exact, like a hymnal on a music stand.
+   IDEA: the choir folder: a burgundy hymnal cover around a white page of music.
+   PICTURE: the score itself, large, with each voice inked in its own colour and a moving cursor.
+   COLOUR and TYPE: burgundy cover, white paper, one electric-blue cursor; Gowun Batang titles, Noto Sans KR.
+   LAYOUT: cover band with transport on top, mixer as a strip of part cards, the score below filling the width. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f1ee,#17110f);--paper:light-dark(#ffffff,#f7f5f2);--ink:light-dark(#1d1416,#f1e9e6);
+ --cover:light-dark(#6b1e2e,#4a1420);--coverInk:#fff;--muted:light-dark(#6d6265,#b5a9ab);
+ --card:light-dark(#ffffff,#241a1b);--line:light-dark(#e3dcda,#3a2d2f);--accent:#2f6bff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 12px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+select{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 8px;font-size:16px}
+header{background:var(--cover);color:var(--coverInk);padding:18px max(4vw,14px) 14px;position:sticky;top:0;z-index:20;box-shadow:0 2px 12px #0003}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+h1{font:700 clamp(22px,3vw,32px)/1.05 "Gowun Batang",serif;margin:0;text-wrap:balance}
+.song{flex:1 1 220px;display:flex;gap:8px;align-items:center}
+.song select{flex:1;background:#ffffff1a;border-color:#ffffff40;color:#fff}.song select option{color:#111}
+.file{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:10px;border:1px dashed #ffffff80;cursor:pointer;white-space:nowrap}
+.file input{display:none}
+.transport{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
+.transport button{background:#ffffff14;border-color:#ffffff40;color:#fff}
+#play{background:#fff;color:var(--cover);font-weight:700;min-width:104px;border:0}
+.time{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.ctl{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
+.ctl input[type=number]{width:62px;min-height:36px;border-radius:8px;border:1px solid #ffffff50;background:#ffffff1a;color:#fff;padding:0 6px;font-size:16px}
+.ctl input[type=range]{width:110px;accent-color:#fff}
+.tog[aria-pressed=true]{background:#fff!important;color:var(--cover)!important}
+.prog{height:6px;background:#ffffff30;border-radius:3px;margin-top:12px;cursor:pointer;position:relative}
+.prog i{position:absolute;inset:0 auto 0 0;background:#fff;border-radius:3px;width:0}
+main{padding:16px max(4vw,14px) 40px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+.bar label{font-size:14px;color:var(--muted)}
+.mixer{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:16px}
+.trk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 8px;align-items:center}
+.trk.off{opacity:.5}
+.dot{width:14px;height:14px;border-radius:50%}
+.trk b{font-weight:700}
+.trk select{grid-column:1/3;min-height:36px;font-size:15px}
+.trk input{grid-column:3/5;accent-color:var(--c)}
+.ms{min-height:34px;min-width:38px;padding:0;font-weight:700;font-size:14px}
+.ms[aria-pressed=true].m{background:#c92a2a;color:#fff;border-color:#c92a2a}
+.ms[aria-pressed=true].s{background:#f59f00;color:#111;border-color:#f59f00}
+.sheet{background:var(--paper);color:#111;border-radius:6px;box-shadow:0 1px 0 #0001,0 10px 30px #0000001a;padding:8px 4px;min-height:360px;position:relative}
+.sheet .msg{position:absolute;inset:0;display:grid;place-items:center;color:#555;text-align:center;padding:20px}
+.note{font-size:13px;color:var(--muted);margin-top:14px;max-width:70ch}
+.roles{display:none;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:14px}
+.roles.show{display:flex}
+@media(max-width:600px){header{position:static}.ctl input[type=range]{width:90px}h1{font-size:22px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="top">
+  <h1>합창 악보 플레이어</h1>
+  <div class="song"><select id="songSel" aria-label="곡 선택"></select>
+   <label class="file">MusicXML 열기<input type="file" id="fileIn" accept=".musicxml,.xml,.mxl"></label></div>
+ </div>
+ <div class="transport">
+  <button id="play">▶ 재생</button>
+  <button id="stop" aria-label="처음으로">■ 처음</button>
+  <span class="time" id="time">0:00 / 0:00</span>
+  <span class="ctl">마디 <span id="meas">1</span></span>
+  <label class="ctl">템포 <input type="range" id="tempo" min="40" max="160" value="100"> <span id="tempoV">100%</span></label>
+  <button class="tog" id="metro" aria-pressed="false">메트로놈</button>
+  <span class="ctl">구간 <input type="number" id="loopA" min="1" value="1" aria-label="시작 마디">~<input type="number" id="loopB" min="1" value="4" aria-label="끝 마디"></span>
+  <button class="tog" id="loop" aria-pressed="false">구간 반복</button>
+ </div>
+ <div class="prog" id="prog"><i></i></div>
+</header>
+<main>
+ <div class="bar">
+  <label for="myPart">내 파트 연습</label>
+  <select id="myPart"><option value="">전체 듣기</option></select>
+  <label for="view">악보 보기</label>
+  <select id="view"><option value="all">전체 악보</option><option value="choir">합창만</option><option value="piano">피아노만</option><option value="S">소프라노 파트</option><option value="A">알토 파트</option><option value="T">테너 파트</option><option value="B">베이스 파트</option></select>
+  <button class="tog" id="colors" aria-pressed="true">성부 색칠</button>
+  <button id="zoomOut" aria-label="축소">−</button><button id="zoomIn" aria-label="확대">+</button>
+  <button id="roleBtn">단 배치 설정</button>
+ </div>
+ <div class="roles" id="roles"></div>
+ <div class="mixer" id="mixer"></div>
+ <div class="sheet"><div id="osmd"></div><div class="msg" id="msg">악보를 불러오는 중…</div></div>
+ <p class="note">악보를 누르면 그 위치부터 재생해요. 소프라노·알토가 한 단을 같이 쓰면 윗성부와 아랫성부로 자동으로 나눠서 들려줘요. 악보는 PDF를 자동 인식(OMR)한 결과라 틀린 음이 섞여 있을 수 있어요. 곡 이름 옆 괄호는 인식 엔진이에요(Audiveris가 대체로 더 정확해요). MuseScore에서 고친 MusicXML을 열면 그대로 반영돼요.</p>
+</main>
+<script src="lib/opensheetmusicdisplay.min.js"></script>
+<script src="lib/Tone.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const TRACKS=[
+ {id:'S',name:'소프라노',c:'#d6336c',inst:'flute'},{id:'A',name:'알토',c:'#e8590c',inst:'clarinet'},
+ {id:'T',name:'테너',c:'#1c7ed6',inst:'strings'},{id:'B',name:'베이스',c:'#2b8a3e',inst:'cello'},
+ {id:'R',name:'피아노 오른손',c:'#7048e8',inst:'piano'},{id:'L',name:'피아노 왼손',c:'#5c4d50',inst:'piano'}];
+const INST={piano:'피아노',flute:'플루트',clarinet:'클라리넷',oboe:'오보에',strings:'현악기',cello:'첼로',organ:'오르간',brass:'브라스',voice:'보컬(아)'};
+const ROLES={SA:'소프라노+알토',TB:'테너+베이스',S:'소프라노',A:'알토',T:'테너',B:'베이스',R:'피아노 오른손',L:'피아노 왼손',X:'재생 안 함'};
+let osmd=null,songs=[],song=null,events=[],steps=[],clicks=[],mStart={},total=0,roles=[];
+let playing=false,t0=0,p0=0,pos=0,next=0,nextClick=0,timer=null,curStep=0,zoom=1;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')};
+
+/* ---------- instruments ---------- */
+function makeSynth(kind){
+ const P={
+  piano:{oscillator:{type:'custom',partials:[1,.5,.3,.12,.08]},envelope:{attack:.004,decay:.9,sustain:.08,release:.9}},
+  flute:{oscillator:{type:'custom',partials:[1,.25,.06]},envelope:{attack:.06,decay:.1,sustain:.85,release:.25}},
+  clarinet:{oscillator:{type:'custom',partials:[1,0,.45,0,.25,0,.12,0,.06]},envelope:{attack:.04,decay:.1,sustain:.85,release:.2}},
+  oboe:{oscillator:{type:'custom',partials:[.6,1,.7,.5,.3,.2]},envelope:{attack:.03,decay:.1,sustain:.8,release:.2}},
+  strings:{oscillator:{type:'sawtooth'},envelope:{attack:.09,decay:.2,sustain:.8,release:.35}},
+  cello:{oscillator:{type:'sawtooth'},envelope:{attack:.08,decay:.2,sustain:.85,release:.35}},
+  organ:{oscillator:{type:'custom',partials:[1,.8,.5,.4,0,.25,0,.15]},envelope:{attack:.01,decay:.05,sustain:1,release:.08}},
+  brass:{oscillator:{type:'custom',partials:[1,.9,.7,.55,.4,.3,.2]},envelope:{attack:.05,decay:.15,sustain:.75,release:.2}},
+  voice:{oscillator:{type:'fatsawtooth',count:3,spread:18},envelope:{attack:.12,decay:.2,sustain:.85,release:.4}}}[kind];
+ const s=new Tone.PolySynth(Tone.Synth,P);s.maxPolyphony=48;
+ const f=new Tone.Filter({type:'lowpass',frequency:{strings:2600,cello:1600,voice:1400}[kind]||9000,Q:kind==='voice'?3:.7});
+ s.connect(f);s.volume.value={strings:-10,cello:-9,voice:-12,organ:-8,brass:-9}[kind]||-4;
+ return {s,f,dispose(){s.dispose();f.dispose()}};
+}
+let audioReady=false,clickSynth=null;
+function setupAudio(){
+ if(audioReady)return;audioReady=true;
+ for(const t of TRACKS){t.vol=new Tone.Volume(0).toDestination();t.syn=makeSynth(t.inst);t.syn.f.connect(t.vol)}
+ clickSynth=new Tone.Synth({oscillator:{type:'sine'},envelope:{attack:.001,decay:.05,sustain:0,release:.02}}).toDestination();
+ clickSynth.volume.value=-6;applyMix();
+}
+function applyMix(){
+ const solo=TRACKS.some(t=>t.solo);
+ for(const t of TRACKS){
+  const on=solo?t.solo:!t.mute; t.on=on;
+  if(t.vol){t.vol.volume.value=t.level<=0?-Infinity:20*Math.log10(t.level/100);t.vol.mute=!on}
+ }
+ document.querySelectorAll('.trk').forEach((el,i)=>el.classList.toggle('off',!TRACKS[i].on));
+}
+TRACKS.forEach(t=>{t.level=80;t.mute=false;t.solo=false});
+
+function renderMixer(){
+ $('mixer').innerHTML=TRACKS.map((t,i)=>`<div class="trk" style="--c:${t.c}">
+  <span class="dot" style="background:${t.c}"></span><b>${t.name}</b>
+  <button class="ms m" data-i="${i}" aria-pressed="${t.mute}" aria-label="${t.name} 음소거">M</button>
+  <button class="ms s" data-i="${i}" aria-pressed="${t.solo}" aria-label="${t.name} 솔로">S</button>
+  <select data-i="${i}" aria-label="${t.name} 악기">${Object.entries(INST).map(([k,v])=>`<option value="${k}"${k===t.inst?' selected':''}>${v}</option>`).join('')}</select>
+  <input type="range" min="0" max="100" value="${t.level}" data-i="${i}" aria-label="${t.name} 볼륨"></div>`).join('');
+ $('myPart').innerHTML='<option value="">전체 듣기</option>'+TRACKS.slice(0,4).map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
+}
+$('mixer').addEventListener('click',e=>{
+ const b=e.target.closest('.ms');if(!b)return;const t=TRACKS[+b.dataset.i];
+ if(b.classList.contains('m'))t.mute=!t.mute;else t.solo=!t.solo;
+ b.setAttribute('aria-pressed',b.classList.contains('m')?t.mute:t.solo);applyMix();
+});
+$('mixer').addEventListener('input',e=>{
+ const i=e.target.dataset.i;if(i==null)return;const t=TRACKS[+i];
+ if(e.target.type==='range'){t.level=+e.target.value;applyMix()}
+ else{t.inst=e.target.value;if(t.syn){t.syn.dispose();t.syn=makeSynth(t.inst);t.syn.f.connect(t.vol)}}
+});
+$('myPart').addEventListener('change',()=>{
+ const id=$('myPart').value;
+ TRACKS.forEach((t,i)=>{t.solo=false;t.mute=false;t.level=!id?80:(t.id===id?100:(i<4?30:35))});
+ renderMixer();$('myPart').value=id;applyMix();
+ if(id){$('view').value=id;}else if(['S','A','T','B'].includes($('view').value))$('view').value='all';
+ applyView();
+});
+
+/* ---------- loading ---------- */
+async function loadSongs(){
+ try{const r=await fetch('scores/index.json');songs=await r.json()}catch(e){songs=[]}
+ $('songSel').innerHTML=songs.map((s,i)=>`<option value="${i}">${esc(s.title)}</option>`).join('')||'<option>파일을 열어 주세요</option>';
+ if(songs.length)loadSong(0);else $('msg').textContent='MusicXML 파일을 열어 주세요.';
+}
+async function loadSong(i){
+ song=songs[i];$('msg').style.display='grid';$('msg').textContent='악보를 불러오는 중…';
+ try{const r=await fetch('scores/'+song.file);await openXml(await r.text(),song)}catch(e){$('msg').textContent='악보를 불러오지 못했어요: '+e.message}
+}
+$('songSel').addEventListener('change',()=>loadSong(+$('songSel').value));
+$('fileIn').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+ rd.onload=()=>openXml(rd.result,{title:f.name,bpm:90}).catch(err=>{$('msg').style.display='grid';$('msg').textContent='열 수 없는 파일이에요: '+err.message});
+ if(/\.mxl$/i.test(f.name))rd.readAsBinaryString(f);else rd.readAsText(f);
+});
+
+async function openXml(xml,meta){
+ stop();
+ if(!osmd)osmd=new opensheetmusicdisplay.OpenSheetMusicDisplay('osmd',{autoResize:true,backend:'svg',drawTitle:true,drawPartNames:true,followCursor:true,cursorsOptions:[{type:0,color:'#2f6bff',alpha:.45,follow:true}]});
+ await osmd.load(xml);
+ const st=osmd.Sheet.Staves;
+ roles=(meta.roles&&meta.roles.length===st.length)?meta.roles.slice():guessRoles(st);
+ song=meta;buildRoles();osmd.zoom=zoom;osmd.render();collect();applyView(true);
+}
+function guessRoles(st){
+ if(st.length===4)return['SA','TB','R','L'];
+ if(st.length===2)return['R','L'];
+ if(st.length===6)return['S','A','T','B','R','L'];
+ return st.map((s,i)=>i===st.length-2?'R':i===st.length-1?'L':['S','A','T','B'][i]||'X');
+}
+function buildRoles(){
+ $('roles').innerHTML=osmd.Sheet.Staves.map((s,i)=>`<label>${i+1}번째 단 (${esc(s.ParentInstrument.Name||'')}) <select data-i="${i}">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${roles[i]===k?' selected':''}>${v}</option>`).join('')}</select></label>`).join('');
+}
+$('roleBtn').addEventListener('click',()=>$('roles').classList.toggle('show'));
+$('roles').addEventListener('change',e=>{roles[+e.target.dataset.i]=e.target.value;stop();collect();applyView()});
+
+/* ---------- build playback events from the parsed score ---------- */
+function collect(){
+ const raw=[];steps=[];mStart={};clicks=[];
+ const cur=osmd.cursor;cur.reset();const it=cur.Iterator;
+ let bpm=song.bpm||osmd.Sheet.DefaultStartTempoInBpm||90,sec=0,prevTs=null,prevM=null,lastM=-1;
+ const wSec=()=>240/bpm;
+ while(!it.EndReached){
+  const m=it.CurrentMeasure,ts=it.currentTimeStamp.RealValue,mi=it.CurrentMeasureIndex;
+  if(prevTs!==null){
+   const el=(m===prevM)?ts-prevTs:(prevM.AbsoluteTimestamp.RealValue+prevM.Duration.RealValue-prevTs)+(ts-m.AbsoluteTimestamp.RealValue);
+   sec+=Math.max(0,el)*wSec();
+  }
+  if(mi!==lastM){
+   const tp=(song.tempos||[]).find(x=>x.m===m.MeasureNumber);
+   if(tp)bpm=tp.bpm;else if(m.TempoInBPM>0&&!song.tempos)bpm=m.TempoInBPM;
+   const num=m.MeasureNumber;if(!(num in mStart))mStart[num]=sec;
+   const sig=m.ActiveTimeSignature,beats=sig?sig.Numerator:4,den=sig?sig.Denominator:4;
+   const ms=sec-(ts-m.AbsoluteTimestamp.RealValue)*wSec();
+   const n=Math.max(1,Math.round(m.Duration.RealValue*den));
+   for(let b=0;b<n;b++)clicks.push({t:ms+b*wSec()/den,hi:b===0});
+   lastM=mi;
+  }
+  steps.push({t:sec,ts,mi,num:m.MeasureNumber});
+  for(const ve of it.CurrentVoiceEntries){
+   if(ve.IsGrace)continue;
+   const staff=ve.ParentSourceStaffEntry.ParentStaff,si=osmd.Sheet.Staves.indexOf(staff);
+   const ns=ve.Notes.filter(n=>!n.isRest()&&n.Pitch&&!(n.NoteTie&&n.NoteTie.StartNote!==n));
+   if(!ns.length)continue;
+   for(const n of ns){
+    const len=n.NoteTie?n.NoteTie.Duration.RealValue:n.Length.RealValue;
+    raw.push({t:sec,d:len*wSec(),f:n.Pitch.Frequency,si,mi,v:ve.ParentVoice.VoiceId,note:n,ve});
+   }
+  }
+  prevTs=ts;prevM=m;it.moveToNext();
+ }
+ // total = end of last measure
+ total=prevM?sec+(prevM.AbsoluteTimestamp.RealValue+prevM.Duration.RealValue-prevTs)*wSec():0;
+ assignTracks(raw);
+ events=raw.flatMap(r=>r.tracks.map(k=>({t:r.t,d:Math.max(.05,r.d),f:r.f,k,vel:r.tracks.length>1?.55:.75}))).sort((a,b)=>a.t-b.t);
+ cur.reset();curStep=0;pos=0;updateUI();
+ $('loopB').value=Math.min(8,Object.keys(mStart).length||1);
+}
+function assignTracks(raw){
+ // group per staff & measure occurrence to split shared choir staves into upper/lower voice
+ const groups={};
+ for(const r of raw){const k=r.si+'|'+r.mi+'|'+Math.floor(r.t*1000/1e7);(groups[r.si+'|'+r.mi]??=[]).push(r)}
+ for(const g of Object.values(groups)){
+  const role=roles[g[0].si]||'X';
+  if(role==='X'){g.forEach(r=>r.tracks=[]);continue}
+  if(role.length===1){g.forEach(r=>r.tracks=[role]);continue}
+  const [up,lo]=role.split('');
+  const voices={};for(const r of g)(voices[r.v]??=[]).push(r.f);
+  const ids=Object.keys(voices);
+  if(ids.length>=2){
+   const avg=id=>voices[id].reduce((a,b)=>a+Math.log2(b),0)/voices[id].length;
+   ids.sort((a,b)=>avg(b)-avg(a));const top=ids[0],bot=ids[ids.length-1];
+   g.forEach(r=>r.tracks=[r.v==top?up:r.v==bot?lo:(avg(r.v)>(avg(top)+avg(bot))/2?up:lo)]);
+  }else{
+   const byTime={};for(const r of g)(byTime[r.t.toFixed(4)]??=[]).push(r);
+   for(const ch of Object.values(byTime)){
+    if(ch.length===1){ch[0].tracks=[up,lo];continue}
+    ch.sort((a,b)=>b.f-a.f);const hi=Math.log2(ch[0].f),lw=Math.log2(ch[ch.length-1].f);
+    ch.forEach(r=>{const x=Math.log2(r.f);r.tracks=[x>(hi+lw)/2||r===ch[0]?up:lo];if(r===ch[ch.length-1])r.tracks=[lo]});
+   }
+  }
+ }
+ // colour noteheads by part
+ for(const r of raw){r.note.__tracks=r.tracks;if(r.note.NoteTie)for(const n of r.note.NoteTie.Notes)n.__tracks=r.tracks}
+}
+
+/* ---------- view & colours ---------- */
+function applyView(first){
+ if(!osmd)return;const v=$('view').value,colors=$('colors').getAttribute('aria-pressed')==='true';
+ const part=['S','A','T','B'].includes(v)?v:null;
+ const want=(s,i)=>{const r=roles[i]||'X';return v==='all'?true:v==='choir'?/^(SA|TB|S|A|T|B)$/.test(r):v==='piano'?(r==='R'||r==='L'):r.includes(part)};
+ osmd.Sheet.Instruments.forEach(ins=>{ins.Staves.forEach(s=>s.Visible=true);ins.Visible=ins.Staves.some(s=>want(s,osmd.Sheet.Staves.indexOf(s)))});
+ for(const sm of osmd.Sheet.SourceMeasures)for(const c of sm.VerticalSourceStaffEntryContainers)for(const se of c.StaffEntries){if(!se)continue;
+  for(const ve of se.VoiceEntries)for(const n of ve.Notes){
+   const tr=n.__tracks;let col='#000000';
+   if(tr&&tr.length===1){const t=TRACKS.find(x=>x.id===tr[0]);
+    if(part)col=tr[0]===part?t.c:'#a7a7a7';else if(colors&&'SATB'.includes(tr[0]))col=t.c;}
+   else if(tr&&part&&!tr.includes(part))col='#a7a7a7';
+   else if(tr&&part)col=TRACKS.find(x=>x.id===part).c;
+   n.NoteheadColor=col;
+  }}
+ osmd.zoom=zoom;osmd.render();$('msg').style.display='none';
+ osmd.cursor.show();moveCursor(stepAt(pos),true);
+ if(first)window.scrollTo({top:0});
+}
+$('view').addEventListener('change',applyView);
+$('colors').addEventListener('click',e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');applyView()});
+$('zoomIn').addEventListener('click',()=>{zoom=Math.min(2,zoom+.1);applyView()});
+$('zoomOut').addEventListener('click',()=>{zoom=Math.max(.5,zoom-.1);applyView()});
+
+/* ---------- cursor ---------- */
+function stepAt(p){let lo=0,hi=steps.length-1,a=0;while(lo<=hi){const m=(lo+hi)>>1;if(steps[m].t<=p+1e-6){a=m;lo=m+1}else hi=m-1}return a}
+function moveCursor(i,force){
+ if(!osmd||!steps.length)return;const c=osmd.cursor;
+ if(i<curStep||force){c.reset();curStep=0}
+ while(curStep<i&&!c.Iterator.EndReached){c.next();curStep++}
+}
+
+/* ---------- transport ---------- */
+const factor=()=>+$('tempo').value/100;
+function now(){return playing?p0+(Tone.now()-t0)*factor():pos}
+function loopRange(){const a=mStart[+$('loopA').value],b=mStart[+$('loopB').value+1]??total;return a==null?null:[a,b]}
+function seek(p){
+ const was=playing;if(was)pause();pos=Math.max(0,Math.min(p,total));moveCursor(stepAt(pos),true);updateUI();if(was)play();
+}
+async function play(){
+ if(!events.length)return;await Tone.start();setupAudio();
+ if(pos>=total-.01)pos=0;
+ const lr=$('loop').getAttribute('aria-pressed')==='true'&&loopRange();if(lr&&(pos<lr[0]||pos>=lr[1]))pos=lr[0];
+ playing=true;t0=Tone.now()+.08;p0=pos;
+ next=events.findIndex(e=>e.t>=pos-1e-4);if(next<0)next=events.length;
+ nextClick=clicks.findIndex(e=>e.t>=pos-1e-4);if(nextClick<0)nextClick=clicks.length;
+ $('play').textContent='❚❚ 일시정지';timer=setInterval(tick,25);requestAnimationFrame(frame);
+}
+function pause(){
+ if(!playing)return;pos=now();playing=false;clearInterval(timer);
+ TRACKS.forEach(t=>t.syn&&t.syn.s.releaseAll());$('play').textContent='▶ 재생';
+}
+function stop(){pause();pos=0;if(osmd&&steps.length)moveCursor(0,true);updateUI()}
+function tick(){
+ const f=factor(),p=now(),ahead=p+.25*f,lr=$('loop').getAttribute('aria-pressed')==='true'&&loopRange(),end=lr?lr[1]:total;
+ while(next<events.length&&events[next].t<ahead&&events[next].t<end){
+  const e=events[next++],t=TRACKS.find(x=>x.id===e.k);
+  if(t&&t.syn)t.syn.s.triggerAttackRelease(e.f,e.d/f,t0+(e.t-p0)/f,e.vel);
+ }
+ const metro=$('metro').getAttribute('aria-pressed')==='true';
+ while(nextClick<clicks.length&&clicks[nextClick].t<ahead&&clicks[nextClick].t<end){
+  const c=clicks[nextClick++];if(metro)clickSynth.triggerAttackRelease(c.hi?1760:1175,.03,t0+(c.t-p0)/f);
+ }
+ if(p>=end){if(lr){pause();pos=lr[0];play()}else{pause();pos=total;updateUI()}}
+}
+function frame(){if(!playing)return;moveCursor(stepAt(now()));updateUI();requestAnimationFrame(frame)}
+function updateUI(){
+ const p=now();$('time').textContent=fmt(p/factor())+' / '+fmt(total/factor());
+ $('prog').firstElementChild.style.width=(total?p/total*100:0)+'%';
+ const s=steps[stepAt(p)];$('meas').textContent=s?s.num:1;
+}
+$('play').addEventListener('click',()=>playing?pause():play());
+$('stop').addEventListener('click',stop);
+$('tempo').addEventListener('input',()=>{$('tempoV').textContent=$('tempo').value+'%';if(playing){pause();play()}else updateUI()});
+for(const id of ['metro','loop'])$(id).addEventListener('click',e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');if(playing){pause();play()}});
+$('prog').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();seek((e.clientX-r.left)/r.width*total)});
+$('osmd').addEventListener('click',e=>{
+ if(!osmd||!osmd.GraphicSheet)return;
+ try{const gs=osmd.GraphicSheet,sp=gs.domToSvg({x:e.clientX,y:e.clientY}),op=gs.svgToOsmd(sp);
+  const se=gs.GetNearestStaffEntry(op);if(!se)return;const ts=se.getAbsoluteTimestamp().RealValue;
+  const i=steps.findIndex(s=>Math.abs(s.ts-ts)<1e-6);if(i>=0)seek(steps[i].t)}catch(err){console.log(err)}
+});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();playing?pause():play()}});
+
+renderMixer();loadSongs();
+}
+</script>
+</body>
+</html>
