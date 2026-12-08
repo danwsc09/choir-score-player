@@ -2,15 +2,11 @@
  {
   "title": "Swingin' With the Saints",
   "file": "saints.musicxml",
-  "bpm": 60,
+  "bpm": 120,
   "tempos": [
    {
     "m": 1,
-    "bpm": 60
-   },
-   {
-    "m": 34,
-    "bpm": 108
+    "bpm": 120
    }
   ]
  },
