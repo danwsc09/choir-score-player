@@ -81,6 +81,7 @@ main{padding:0 0 40px}
  <div class="transport">
   <button id="play">▶ 재생</button>
   <button id="stop" aria-label="처음으로">■ 처음</button>
+  <button class="tog" id="follow" aria-pressed="false" title="켜면 재생 위치를 따라 화면이 움직여요. 누를 때 현재 위치로 이동해요.">악보 따라가기</button>
   <span class="time" id="time">0:00 / 0:00</span>
   <span class="ctl">마디 <span id="meas">1</span></span>
   <label class="ctl">템포 <input type="range" id="tempo" min="40" max="160" value="100"> <span id="tempoV">100%</span></label>
@@ -221,7 +222,7 @@ $('fileIn').addEventListener('change',e=>{
 
 async function openXml(xml,meta){
  stop();
- if(!osmd)osmd=new opensheetmusicdisplay.OpenSheetMusicDisplay('osmd',{autoResize:true,backend:'svg',drawTitle:true,drawPartNames:true,followCursor:true,cursorsOptions:[{type:0,color:'#2f6bff',alpha:.45,follow:true}]});
+ if(!osmd)osmd=new opensheetmusicdisplay.OpenSheetMusicDisplay('osmd',{autoResize:true,backend:'svg',drawTitle:true,drawPartNames:true,followCursor:false,cursorsOptions:[{type:0,color:'#2f6bff',alpha:.45,follow:false}]});
  busy('악보 읽는 중','음표와 파트를 정리하고 있어요',2);await yieldUI();
  await osmd.load(xml);
  const st=osmd.Sheet.Staves;
@@ -340,8 +341,20 @@ function stepAt(p){let lo=0,hi=steps.length-1,a=0;while(lo<=hi){const m=(lo+hi)>
 function moveCursor(i,force){
  if(!osmd||!steps.length||!osmd.cursor)return;const c=osmd.cursor;
  if(i<curStep||force){c.reset();curStep=0}
+ const moved=curStep!==i;
  while(curStep<i&&!c.Iterator.EndReached){c.next();curStep++}
+ if((moved||force)&&following())scrollToCursor(false);
 }
+const following=()=>$('follow').getAttribute('aria-pressed')==='true';
+function scrollToCursor(always){
+ const el=osmd&&osmd.cursor&&osmd.cursor.cursorElement;if(!el)return;
+ const r=el.getBoundingClientRect(),top=document.querySelector('header').getBoundingClientRect().bottom;
+ if(always||r.top<top+10||r.bottom>innerHeight-10){
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  scrollTo({top:scrollY+r.top-top-Math.max(20,(innerHeight-top-r.height)/3),behavior:reduce?'auto':'smooth'});
+ }
+}
+$('follow').addEventListener('click',e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);if(on)scrollToCursor(true)});
 
 /* ---------- transport ---------- */
 const factor=()=>+$('tempo').value/100;
